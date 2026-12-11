@@ -19,11 +19,10 @@ const GLOW: Partial<Record<SwatchName, [string, number]>> = {
 };
 const SEE_THROUGH: Partial<Record<SwatchName, number>> = { water: 0.82, glass: 0.55 };
 
-/** Camera sits up and behind the player; movement is relative to this view. */
-const OFF = new THREE.Vector3(7, 13, 15);
-const FWD = new THREE.Vector3(-OFF.x, 0, -OFF.z).normalize();
-const RIGHT = new THREE.Vector3(-FWD.z, 0, FWD.x);
-const PR = 0.38;
+/** Third-person orbit camera: yaw/pitch set by dragging, distance by the wheel. Movement follows the view. */
+const cam = { yaw: 0.35, pitch: 0.38, dist: 12 };
+const PR = 0.6;
+const SCALE = 1.55;
 
 function resolve(p: THREE.Vector3, boxes: Box[]) {
   for (const b of boxes) {
@@ -76,7 +75,6 @@ function Player({ world, still }: { world: World; still: boolean }) {
   const walk = useRef(0);
   const angle = useRef(Math.PI);
   const stuck = useRef(0);
-  const zoom = useRef(1);
   const look = useMemo(() => new THREE.Vector3(), []);
   const want = useMemo(() => new THREE.Vector3(), []);
   const { gl } = useThree();
@@ -86,10 +84,42 @@ function Player({ world, still }: { world: World; still: boolean }) {
     const onWheel = (e: WheelEvent) => {
       if (game.get().phase !== "play") return;
       e.preventDefault();
-      zoom.current = THREE.MathUtils.clamp(zoom.current + e.deltaY * 0.0012, 0.55, 1.7);
+      cam.dist = THREE.MathUtils.clamp(cam.dist + e.deltaY * 0.012, 6, 26);
+    };
+    // drag anywhere on the world to look around
+    let down: { x: number; y: number; id: number } | null = null;
+    const onDown = (e: PointerEvent) => {
+      down = { x: e.clientX, y: e.clientY, id: e.pointerId };
+      live.dragged = false;
+    };
+    const onMove = (e: PointerEvent) => {
+      if (!down || down.id !== e.pointerId || game.get().phase !== "play") return;
+      const dx = e.clientX - down.x, dy = e.clientY - down.y;
+      if (!live.dragged && Math.hypot(dx, dy) < 6) return;
+      if (!live.dragged) el.setPointerCapture(e.pointerId);
+      live.dragged = true;
+      cam.yaw -= dx * 0.006;
+      cam.pitch = THREE.MathUtils.clamp(cam.pitch + dy * 0.004, 0.08, 1.25);
+      down.x = e.clientX;
+      down.y = e.clientY;
+      el.style.cursor = "grabbing";
+    };
+    const onUp = (e: PointerEvent) => {
+      if (down?.id === e.pointerId) down = null;
+      el.style.cursor = "";
     };
     el.addEventListener("wheel", onWheel, { passive: false });
-    return () => el.removeEventListener("wheel", onWheel);
+    el.addEventListener("pointerdown", onDown);
+    el.addEventListener("pointermove", onMove);
+    el.addEventListener("pointerup", onUp);
+    el.addEventListener("pointercancel", onUp);
+    return () => {
+      el.removeEventListener("wheel", onWheel);
+      el.removeEventListener("pointerdown", onDown);
+      el.removeEventListener("pointermove", onMove);
+      el.removeEventListener("pointerup", onUp);
+      el.removeEventListener("pointercancel", onUp);
+    };
   }, [gl]);
 
   useFrame(({ camera, clock }, raw) => {
@@ -104,6 +134,8 @@ function Player({ world, still }: { world: World; still: boolean }) {
         p.set(z.pad.x, GROUND + 2.5, z.pad.z + 0.6);
         vy.current = 0;
         angle.current = Math.PI;
+        cam.yaw = 0;
+        cam.pitch = 0.32;
       }
       live.travelTo = null;
       live.walkTo = null;
@@ -120,8 +152,10 @@ function Player({ world, still }: { world: World; still: boolean }) {
       if (mag > 0.12) {
         live.walkTo = null;
         const m = Math.min(1, mag) / mag;
-        mx = (RIGHT.x * ix - FWD.x * iz) * m;
-        mz = (RIGHT.z * ix - FWD.z * iz) * m;
+        const fx = -Math.sin(cam.yaw), fz = -Math.cos(cam.yaw);
+        const rx = Math.cos(cam.yaw), rz = -Math.sin(cam.yaw);
+        mx = (rx * ix - fx * iz) * m;
+        mz = (rz * ix - fz * iz) * m;
       } else if (live.walkTo) {
         const dx = live.walkTo.x - p.x, dz = live.walkTo.z - p.z;
         const d = Math.hypot(dx, dz);
@@ -139,7 +173,7 @@ function Player({ world, still }: { world: World; still: boolean }) {
     }
 
     const sprint = k.has("ShiftLeft") || k.has("ShiftRight");
-    const speed = sprint ? 10.5 : 6.5;
+    const speed = sprint ? 14 : 8.5;
     const mag = Math.hypot(mx, mz);
     if (mag > 0.01) {
       moving = true;
@@ -150,7 +184,7 @@ function Player({ world, still }: { world: World; still: boolean }) {
       const progressed = Math.hypot(p.x - bx, p.z - bz);
       stuck.current = live.walkTo && progressed < speed * dt * 0.2 ? stuck.current + dt : 0;
       angle.current = dampAngle(angle.current, Math.atan2(mx, mz), 14, dt);
-      walk.current += dt * (sprint ? 15 : 10) * Math.min(1, mag);
+      walk.current += dt * (sprint ? 13 : 9) * Math.min(1, mag);
       if (!s.moved) game.set({ moved: true });
     } else {
       resolve(p, world.colliders);
@@ -159,11 +193,11 @@ function Player({ world, still }: { world: World; still: boolean }) {
     // jump and gravity
     const grounded = p.y <= GROUND + 0.001;
     if (canMove && grounded && (k.has("Space") || live.input.jump)) {
-      vy.current = 9.5;
+      vy.current = 12;
       sfx.jump();
     }
     live.input.jump = false;
-    vy.current -= 28 * dt;
+    vy.current -= 32 * dt;
     p.y += vy.current * dt;
     if (p.y < GROUND) {
       p.y = GROUND;
@@ -173,10 +207,10 @@ function Player({ world, still }: { world: World; still: boolean }) {
     // proximity to zone pads and shards
     if (s.phase === "play") {
       let near: Placed["id"] | null = null;
-      for (const z of world.zones) if (Math.hypot(p.x - z.pad.x, p.z - z.pad.z) < 2.7) near = z.id;
+      for (const z of world.zones) if (Math.hypot(p.x - z.pad.x, p.z - z.pad.z) < 3.1) near = z.id;
       if (near !== s.near) game.set({ near });
       world.gems.forEach((g, i) => {
-        if (!s.gems.includes(i) && Math.hypot(p.x - g[0], p.z - g[2]) < 1.3 && p.y < 3) collectGem(i);
+        if (!s.gems.includes(i) && Math.hypot(p.x - g[0], p.z - g[2]) < 1.6 && p.y < 4) collectGem(i);
       });
     }
 
@@ -187,7 +221,7 @@ function Player({ world, still }: { world: World; still: boolean }) {
     // pose
     if (root.current) {
       root.current.position.copy(p);
-      if (!moving && grounded && !still) root.current.position.y += Math.sin(t * 2.4) * 0.03;
+      if (!moving && grounded && !still) root.current.position.y += Math.sin(t * 2.4) * 0.04;
       root.current.rotation.y = angle.current;
       const swing = moving && grounded ? Math.sin(walk.current) * 0.75 : 0;
       const air = grounded ? 0 : -0.6;
@@ -199,7 +233,7 @@ function Player({ world, still }: { world: World; still: boolean }) {
     if (shadow.current) {
       shadow.current.position.set(p.x, GROUND + 0.02, p.z);
       const h = p.y - GROUND;
-      shadow.current.scale.setScalar(Math.max(0.4, 1 - h * 0.12));
+      shadow.current.scale.setScalar(SCALE * Math.max(0.4, 1 - h * 0.12));
     }
     if (marker.current) {
       const w = live.walkTo;
@@ -212,15 +246,17 @@ function Player({ world, still }: { world: World; still: boolean }) {
 
     // camera
     if (s.phase === "title") {
-      const a = t * (still ? 0 : 0.06) + 0.6;
-      want.set(Math.sin(a) * 44, 30, Math.cos(a) * 44);
+      const a = t * (still ? 0 : 0.05) + 0.6;
+      want.set(Math.sin(a) * 72, 46, Math.cos(a) * 72);
       camera.position.lerp(want, 1 - Math.exp(-2 * dt));
       look.lerp(new THREE.Vector3(0, 0, 0), 1 - Math.exp(-3 * dt));
     } else {
-      want.copy(OFF).multiplyScalar(zoom.current).add(p);
-      want.y = p.y * 0.4 + OFF.y * zoom.current;
-      camera.position.lerp(want, 1 - Math.exp(-4 * dt));
-      look.lerp(new THREE.Vector3(p.x, 1.2 + p.y * 0.3, p.z), 1 - Math.exp(-6 * dt));
+      const cp = Math.cos(cam.pitch);
+      const ty = p.y + 2.6;
+      want.set(p.x + Math.sin(cam.yaw) * cp * cam.dist, ty + Math.sin(cam.pitch) * cam.dist, p.z + Math.cos(cam.yaw) * cp * cam.dist);
+      want.y = Math.max(want.y, GROUND + 1.2);
+      camera.position.lerp(want, 1 - Math.exp(-8 * dt));
+      look.lerp(new THREE.Vector3(p.x, ty, p.z), 1 - Math.exp(-12 * dt));
     }
     camera.lookAt(look);
   });
@@ -229,7 +265,7 @@ function Player({ world, still }: { world: World; still: boolean }) {
   return (
     <>
       <group ref={root}>
-        <group position={[0, 0, 0]} scale={0.95}>
+        <group position={[0, 0, 0]} scale={SCALE}>
           {/* legs pivot at the hip */}
           <group ref={legL} position={[-0.16, 0.72, 0]}>
             <mesh position={[0, -0.33, 0]} castShadow><boxGeometry args={[0.26, 0.66, 0.3]} /><meshStandardMaterial color="#2B3A55" /></mesh>
@@ -445,11 +481,11 @@ function Pads({ world, still }: { world: World; still: boolean }) {
         return (
           <group key={z.id} position={[z.pad.x, GROUND + 0.04, z.pad.z]}>
             <mesh ref={(m) => { rings.current[i] = m; }} rotation-x={-Math.PI / 2}>
-              <ringGeometry args={[1.5, 1.85, 6]} />
+              <ringGeometry args={[1.9, 2.3, 6]} />
               <meshBasicMaterial color={z.color} transparent opacity={on ? 1 : 0.75} depthWrite={false} />
             </mesh>
-            <mesh position={[0, 1.2, 0]}>
-              <cylinderGeometry args={[1.7, 1.7, 2.4, 6, 1, true]} />
+            <mesh position={[0, 1.7, 0]}>
+              <cylinderGeometry args={[2.1, 2.1, 3.4, 6, 1, true]} />
               <meshBasicMaterial color={z.color} transparent opacity={on ? 0.22 : 0.1} blending={THREE.AdditiveBlending} depthWrite={false} side={THREE.DoubleSide} />
             </mesh>
             {!still && <Sparkles count={on ? 26 : 12} scale={[3.2, 2.6, 3.2]} position={[0, 1.3, 0]} size={on ? 5 : 3} speed={0.5} color={seen ? "#FFFFFF" : z.color} />}
@@ -491,7 +527,7 @@ function Hitboxes({ world }: { world: World }) {
   const go = (z: Placed) => (e: ThreeEvent<MouseEvent>) => {
     e.stopPropagation();
     const s = game.get();
-    if (s.phase !== "play" || s.open || s.log) return;
+    if (live.dragged || s.phase !== "play" || s.open || s.log) return;
     sfx.click();
     live.walkTo = { x: z.pad.x, z: z.pad.z, open: z.id };
   };
@@ -519,7 +555,7 @@ function Hitboxes({ world }: { world: World }) {
 function Ground() {
   const onClick = (e: ThreeEvent<MouseEvent>) => {
     const s = game.get();
-    if (s.phase !== "play" || s.open || s.log) return;
+    if (live.dragged || s.phase !== "play" || s.open || s.log) return;
     live.walkTo = { x: e.point.x, z: e.point.z };
   };
   return (
@@ -560,24 +596,50 @@ function Gems({ world, still }: { world: World; still: boolean }) {
   );
 }
 
+function Sun({ shadows }: { shadows: boolean }) {
+  const light = useRef<THREE.DirectionalLight>(null);
+  const { scene } = useThree();
+  useEffect(() => {
+    const l = light.current;
+    if (!l) return;
+    scene.add(l.target);
+    return () => {
+      scene.remove(l.target);
+    };
+  }, [scene]);
+  useFrame(() => {
+    const l = light.current;
+    if (!l) return;
+    const s = game.get();
+    const x = s.phase === "play" ? live.player.x : 0, z = s.phase === "play" ? live.player.z : 0;
+    l.position.set(x + 26, 42, z + 16);
+    l.target.position.set(x, 0, z);
+    l.target.updateMatrixWorld();
+  });
+  const ext = 34;
+  return (
+    <directionalLight
+      ref={light}
+      intensity={2.3}
+      color="#FFF1D6"
+      castShadow={shadows}
+      shadow-mapSize={[2048, 2048]}
+      shadow-camera-left={-ext}
+      shadow-camera-right={ext}
+      shadow-camera-top={ext}
+      shadow-camera-bottom={-ext}
+      shadow-camera-far={140}
+      shadow-bias={-0.0006}
+    />
+  );
+}
+
 function Scene({ still, shadows }: { still: boolean; shadows: boolean }) {
   const world = useMemo(buildWorld, []);
   return (
     <>
       <hemisphereLight args={["#DDF3FF", "#6B5A3A", 1.05]} />
-      <directionalLight
-        position={[22, 36, 14]}
-        intensity={2.3}
-        color="#FFF1D6"
-        castShadow={shadows}
-        shadow-mapSize={[2048, 2048]}
-        shadow-camera-left={-R - 4}
-        shadow-camera-right={R + 4}
-        shadow-camera-top={R + 4}
-        shadow-camera-bottom={-R - 4}
-        shadow-camera-far={120}
-        shadow-bias={-0.0006}
-      />
+      <Sun shadows={shadows} />
       <Terrain world={world} />
       <Flowers world={world} />
       <Floaters world={world} still={still} />
@@ -599,12 +661,12 @@ export default function GameScene({ still, shadows, onReady }: { still: boolean;
     <Canvas
       dpr={[1, shadows ? 2 : 1.5]}
       shadows={shadows}
-      camera={{ position: [40, 30, 40], fov: 40, near: 0.5, far: 400 }}
+      camera={{ position: [60, 46, 60], fov: 55, near: 0.3, far: 500 }}
       gl={{ antialias: true, alpha: true }}
       onCreated={() => onReady?.()}
       style={{ touchAction: "none" }}
     >
-      <fog attach="fog" args={["#CDEEFF", 60, 150]} />
+      <fog attach="fog" args={["#CDEEFF", 55, 190]} />
       <Scene still={still} shadows={shadows} />
     </Canvas>
   );

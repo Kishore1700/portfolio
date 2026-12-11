@@ -239,7 +239,8 @@ function Hint() {
     <div className={`${chip} fixed bottom-5 left-5 z-30 hidden max-w-xs flex-col gap-1.5 p-3 text-xs text-dust transition-opacity sm:flex ${moved ? "opacity-60" : ""}`}>
       <p className="flex items-center gap-1.5">{k("W")}{k("A")}{k("S")}{k("D")} or click to walk</p>
       <p className="flex items-center gap-1.5">{k("Shift")} run · {k("Space")} jump</p>
-      <p className="flex items-center gap-1.5">{k("E")} enter · {k("J")} quest log · scroll to zoom</p>
+      <p className="flex items-center gap-1.5">Drag to look around · scroll to zoom</p>
+      <p className="flex items-center gap-1.5">{k("E")} enter · {k("J")} quest log</p>
     </div>
   );
 }

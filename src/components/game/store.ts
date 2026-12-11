@@ -65,10 +65,11 @@ export function useGame<T>(sel: (s: GameState) => T): T {
 
 /** Mutable, per-frame data shared between the 3D scene and the HUD (never triggers renders). */
 export const live = {
-  player: { x: 0, z: 6, angle: Math.PI },
+  player: { x: 0, z: 9, angle: Math.PI },
   input: { keys: new Set<string>(), joy: { x: 0, y: 0 }, jump: false },
   travelTo: null as ZoneId | null,
   walkTo: null as { x: number; z: number; open?: ZoneId } | null,
+  dragged: false,
 };
 
 export const levelOf = (xp: number) => 1 + Math.floor(xp / 100);
