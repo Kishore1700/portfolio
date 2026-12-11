@@ -272,7 +272,7 @@ export function Avatar({ size = 48 }: { size?: number }) {
     "TTTTTTTT",
     "TTTGTTTT",
   ];
-  const col: Record<string, string> = { H: "#2A1E16", S: "#E0AC7E", E: "#14263A", M: "#9C5A3C", T: "#2F8F83", G: "#F2C94C" };
+  const col: Record<string, string> = { H: "#2A1E16", S: "#E0AC7E", E: "#14263A", M: "#9C5A3C", T: "#FF7A2F", G: "#F2C94C" };
   return (
     <svg width={size} height={size} viewBox="0 0 8 8" shapeRendering="crispEdges" aria-hidden className="border-[3px] border-[#0d0e10] bg-[#CDEEFF]">
       {px.flatMap((row, y) => row.split("").map((c, x) => <rect key={`${x}${y}`} x={x} y={y} width={1} height={1} fill={col[c]} />))}

@@ -18,17 +18,17 @@ export type Zone = {
 };
 
 /** The island is a disc of this radius, ground top at y = 0.5. */
-export const R = 40;
+export const R = 60;
 export const GROUND = 0.5;
 
 export const ZONES: Zone[] = [
-  { id: "about", name: "Dev Cabin", kind: "Character sheet", blurb: "Who I am, where I'm based, what I'm looking for.", achievement: "Met the developer", color: "#F2C94C", swatch: "plank", x: 0, z: -22 },
-  { id: "skills", name: "Skill Forge", kind: "Inventory", blurb: "Languages, frameworks and tools I work with.", achievement: "Inventory checked", color: "#FF8A3D", swatch: "ember", x: -21, z: -12 },
-  { id: "projects", name: "Quest Hall", kind: "Quest board", blurb: "Projects I've shipped, with links to the code.", achievement: "Quest giver", color: "#B48CFF", swatch: "goldblock", x: 21, z: -12 },
-  { id: "arch", name: "System Tower", kind: "Tech tree", blurb: "My flagship procurement platform, seven layers deep.", achievement: "System architect", color: "#4FD1C5", swatch: "crystal", x: -27, z: 8 },
-  { id: "journey", name: "Academy", kind: "Campaign log", blurb: "Education and my IoT engineering internship.", achievement: "Lore keeper", color: "#E98BB5", swatch: "brick", x: 27, z: 8 },
-  { id: "certs", name: "Trophy Hall", kind: "Achievements", blurb: "Certifications from Oracle, UiPath, NPTEL and more.", achievement: "Trophy hunter", color: "#F7D66B", swatch: "goldblock", x: -13, z: 24 },
-  { id: "contact", name: "Signal Beacon", kind: "Send a signal", blurb: "Email, GitHub, résumé, or write me a message.", achievement: "Made contact", color: "#86CC5E", swatch: "moss", x: 13, z: 24 },
+  { id: "about", name: "Dev Cabin", kind: "Character sheet", blurb: "Who I am, where I'm based, what I'm looking for.", achievement: "Met the developer", color: "#F2C94C", swatch: "plank", x: 0, z: -32 },
+  { id: "skills", name: "Skill Forge", kind: "Inventory", blurb: "Languages, frameworks and tools I work with.", achievement: "Inventory checked", color: "#FF8A3D", swatch: "ember", x: -31, z: -17 },
+  { id: "projects", name: "Quest Hall", kind: "Quest board", blurb: "Projects I've shipped, with links to the code.", achievement: "Quest giver", color: "#B48CFF", swatch: "goldblock", x: 31, z: -17 },
+  { id: "arch", name: "System Tower", kind: "Tech tree", blurb: "My flagship procurement platform, seven layers deep.", achievement: "System architect", color: "#4FD1C5", swatch: "crystal", x: -40, z: 12 },
+  { id: "journey", name: "Academy", kind: "Campaign log", blurb: "Education and my IoT engineering internship.", achievement: "Lore keeper", color: "#E98BB5", swatch: "brick", x: 40, z: 12 },
+  { id: "certs", name: "Trophy Hall", kind: "Achievements", blurb: "Certifications from Oracle, UiPath, NPTEL and more.", achievement: "Trophy hunter", color: "#F7D66B", swatch: "goldblock", x: -19, z: 36 },
+  { id: "contact", name: "Signal Beacon", kind: "Send a signal", blurb: "Email, GitHub, résumé, or write me a message.", achievement: "Made contact", color: "#86CC5E", swatch: "moss", x: 19, z: 36 },
 ];
 
 export const zoneById = Object.fromEntries(ZONES.map((z) => [z.id, z])) as Record<ZoneId, Zone>;
@@ -222,7 +222,7 @@ export function buildWorld(): World {
       ...z,
       box,
       top,
-      pad: { x: z.x, z: box.maxZ + 2.4 },
+      pad: { x: z.x, z: box.maxZ + 3.4 },
       floaters: s.floaters.map((f) => ({ ...f, p: [f.p[0] + z.x, f.p[1], f.p[2] + z.z] as V3 })),
       beam: s.beam,
     };
@@ -230,7 +230,8 @@ export function buildWorld(): World {
 
   // --- paths from the plaza to each pad
   const paths: [number, number, number, number][] = zones.map((z) => [0, 0, z.pad.x, z.pad.z]);
-  const onPath = (x: number, z: number) => paths.some(([a, b, c, d]) => segDist(x, z, a, b, c, d) < 1.6);
+  const onPath = (x: number, z: number) => paths.some(([a, b, c, d]) => segDist(x, z, a, b, c, d) < 2.1);
+  const pathDist = (x: number, z: number) => Math.min(...paths.map(([a, b, c, d]) => segDist(x, z, a, b, c, d)));
   const nearPad = (x: number, z: number, rad: number) => zones.some((zn) => Math.hypot(x - zn.pad.x, z - zn.pad.z) < rad);
   const inBox = (x: number, z: number, pad = 0) => colliders.some((b) => x > b.minX - pad && x < b.maxX + pad && z > b.minZ - pad && z < b.maxZ + pad);
 
@@ -247,8 +248,8 @@ export function buildWorld(): World {
     const d = Math.hypot(x, z);
     let s: SwatchName = "moss";
     if (d > R - 2.2) s = "sand";
-    else if (d < 7.6) s = "path";
-    else if (onPath(x, z) || nearPad(x, z, 2.2)) s = "path";
+    else if (d < 9.6) s = "path";
+    else if (onPath(x, z) || nearPad(x, z, 3)) s = "path";
     w.set(s, x, 0, z);
     const edge = !tops.has(`${x + 1},${z}`) || !tops.has(`${x - 1},${z}`) || !tops.has(`${x},${z + 1}`) || !tops.has(`${x},${z - 1}`);
     if (edge) {
@@ -260,33 +261,32 @@ export function buildWorld(): World {
   // --- plaza fountain
   w.box("quartz", -3, 3, 1, 1, -3, 3, true);
   w.box("water", -2, 2, 1, 1, -2, 2);
-  w.set("quartz", 0, 1, 0);
-  w.set("quartz", 0, 2, 0);
-  w.set("water", 0, 3, 0);
+  w.box("quartz", 0, 0, 1, 3, 0, 0);
+  w.set("water", 0, 4, 0);
   colliders.push({ minX: -3.5, maxX: 3.5, minZ: -3.5, maxZ: 3.5 });
-  for (const [x, z] of [[-6, -6], [6, -6], [-6, 6], [6, 6]]) {
+  for (const [x, z] of [[-8, -8], [8, -8], [-8, 8], [8, 8]]) {
     w.box("bark", x, x, 1, 2, z, z);
     w.set("lamp", x, 3, z);
     colliders.push({ minX: x - 0.5, maxX: x + 0.5, minZ: z - 0.5, maxZ: z + 0.5 });
   }
 
-  // --- trees
+  // --- trees: sparse, well back from paths, the plaza and buildings
   const free = (x: number, z: number, pad: number) =>
-    Math.hypot(x, z) < R - 3.5 && Math.hypot(x, z) > 10 && !onPath(x, z) && !nearPad(x, z, 3.5) && !inBox(x, z, pad);
+    Math.hypot(x, z) < R - 4 && Math.hypot(x, z) > 15 && pathDist(x, z) > 4 && !nearPad(x, z, 7) && !inBox(x, z, pad);
   const trees: [number, number][] = [];
-  for (let i = 0; i < 12000 && trees.length < 95; i++) {
+  for (let i = 0; i < 30000 && trees.length < 85; i++) {
     const x = Math.round((r() * 2 - 1) * R), z = Math.round((r() * 2 - 1) * R);
-    if (!free(x, z, 2) || trees.some(([a, b]) => Math.hypot(a - x, b - z) < 4.6)) continue;
+    if (!free(x, z, 4) || trees.some(([a, b]) => Math.hypot(a - x, b - z) < 8.5)) continue;
     trees.push([x, z]);
   }
   trees.forEach(([x, z], i) => {
     const kind = i % 5 === 0 ? "blossom" : i % 3 === 0 ? "pine" : "leaf";
-    const h = 3 + Math.floor(r() * 2);
+    const h = 4 + Math.floor(r() * 3);
     for (let y = 1; y <= h; y++) w.set("bark", x, y, z);
     if (kind === "pine") {
-      for (let k = 0; k < 4; k++) {
-        const rad = 2 - Math.floor(k / 1.5);
-        for (let dx = -rad; dx <= rad; dx++) for (let dz = -rad; dz <= rad; dz++) if (Math.abs(dx) + Math.abs(dz) <= rad + 0.5) w.set("pine", x + dx, h - 1 + k, z + dz);
+      for (let k = 0; k < 5; k++) {
+        const rad = 3 - Math.floor(k / 1.6);
+        for (let dx = -rad; dx <= rad; dx++) for (let dz = -rad; dz <= rad; dz++) if (Math.abs(dx) + Math.abs(dz) <= rad + 0.5) w.set("pine", x + dx, h - 2 + k, z + dz);
       }
       w.set("pine", x, h + 3, z);
     } else {
@@ -301,22 +301,41 @@ export function buildWorld(): World {
     colliders.push({ minX: x - 0.5, maxX: x + 0.5, minZ: z - 0.5, maxZ: z + 0.5 });
   });
 
+  // --- rocks and bushes fill the open meadows
+  const props: [number, number][] = [];
+  const clear = (x: number, z: number, gap: number) =>
+    free(x, z, 3) && !trees.some(([a, b]) => Math.hypot(a - x, b - z) < gap) && !props.some(([a, b]) => Math.hypot(a - x, b - z) < gap);
+  for (let i = 0; i < 20000 && props.length < 34; i++) {
+    const x = Math.round((r() * 2 - 1) * R), z = Math.round((r() * 2 - 1) * R);
+    if (!clear(x, z, 6)) continue;
+    props.push([x, z]);
+    w.box("stone", x, x + 1, 1, 1, z, z + 1);
+    if (r() > 0.4) w.set(r() > 0.5 ? "moss" : "stone", x, 2, z);
+    colliders.push({ minX: x - 0.5, maxX: x + 1.5, minZ: z - 0.5, maxZ: z + 1.5 });
+  }
+  for (let i = 0; i < 20000 && props.length < 34 + 70; i++) {
+    const x = Math.round((r() * 2 - 1) * R), z = Math.round((r() * 2 - 1) * R);
+    if (!clear(x, z, 4.5)) continue;
+    props.push([x, z]);
+    w.set(r() > 0.75 ? "blossom" : "leaf", x, 1, z);
+  }
+
   // --- XP shards
   const gems: V3[] = [];
-  for (let i = 0; i < 3000 && gems.length < 12; i++) {
-    const a = r() * Math.PI * 2, d = 9 + r() * (R - 14);
+  for (let i = 0; i < 6000 && gems.length < 12; i++) {
+    const a = r() * Math.PI * 2, d = 12 + r() * (R - 18);
     const x = Math.cos(a) * d, z = Math.sin(a) * d;
-    if (inBox(x, z, 1.2) || trees.some(([tx, tz]) => Math.hypot(tx - x, tz - z) < 2) || gems.some((g) => Math.hypot(g[0] - x, g[2] - z) < 10)) continue;
-    gems.push([x, 1.3, z]);
+    if (inBox(x, z, 1.2) || [...trees, ...props].some(([tx, tz]) => Math.hypot(tx - x, tz - z) < 3) || gems.some((g) => Math.hypot(g[0] - x, g[2] - z) < 15)) continue;
+    gems.push([x, 1.6, z]);
   }
 
   // --- flowers
-  const flowerColors = ["#FF6B6B", "#FFD93D", "#FFFFFF", "#B48CFF", "#FF9ECF"];
+  const flowerColors = ["#FF6B6B", "#FFD93D", "#FFFFFF", "#B48CFF", "#FF9ECF", "#7FD15A", "#6CC64A", "#8FDB66"];
   const flowers: { p: V3; c: string }[] = [];
-  for (let i = 0; i < 4000 && flowers.length < 520; i++) {
+  for (let i = 0; i < 12000 && flowers.length < 1100; i++) {
     const x = (r() * 2 - 1) * R, z = (r() * 2 - 1) * R;
     const d = Math.hypot(x, z);
-    if (d > R - 3 || d < 8 || onPath(x, z) || nearPad(x, z, 2.6) || inBox(x, z, 0.6)) continue;
+    if (d > R - 3 || d < 10 || onPath(x, z) || nearPad(x, z, 2.6) || inBox(x, z, 0.6)) continue;
     flowers.push({ p: [x, 0.62, z], c: flowerColors[Math.floor(r() * flowerColors.length)] });
   }
 
@@ -325,6 +344,6 @@ export function buildWorld(): World {
     (voxels[s] ??= []).push(k.split(",").map(Number) as V3);
   });
 
-  cached = { voxels, zones, colliders, gems, flowers, paths, spawn: { x: 0, z: 9 } };
+  cached = { voxels, zones, colliders, gems, flowers, paths, spawn: { x: 0, z: 12 } };
   return cached;
 }

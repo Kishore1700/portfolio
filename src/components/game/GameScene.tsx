@@ -20,9 +20,9 @@ const GLOW: Partial<Record<SwatchName, [string, number]>> = {
 const SEE_THROUGH: Partial<Record<SwatchName, number>> = { water: 0.82, glass: 0.55 };
 
 /** Third-person orbit camera: yaw/pitch set by dragging, distance by the wheel. Movement follows the view. */
-const cam = { yaw: 0.35, pitch: 0.38, dist: 12 };
-const PR = 0.6;
-const SCALE = 1.55;
+const cam = { yaw: 0.25, pitch: 0.3, dist: 13 };
+const PR = 0.8;
+const SCALE = 2;
 
 function resolve(p: THREE.Vector3, boxes: Box[]) {
   for (const b of boxes) {
@@ -70,6 +70,8 @@ function Player({ world, still }: { world: World; still: boolean }) {
   const armR = useRef<THREE.Group>(null);
   const shadow = useRef<THREE.Mesh>(null);
   const marker = useRef<THREE.Mesh>(null);
+  const halo = useRef<THREE.Mesh>(null);
+  const tag = useRef<THREE.Group>(null);
   const pos = useRef(new THREE.Vector3(world.spawn.x, GROUND, world.spawn.z));
   const vy = useRef(0);
   const walk = useRef(0);
@@ -84,7 +86,7 @@ function Player({ world, still }: { world: World; still: boolean }) {
     const onWheel = (e: WheelEvent) => {
       if (game.get().phase !== "play") return;
       e.preventDefault();
-      cam.dist = THREE.MathUtils.clamp(cam.dist + e.deltaY * 0.012, 6, 26);
+      cam.dist = THREE.MathUtils.clamp(cam.dist + e.deltaY * 0.014, 7, 30);
     };
     // drag anywhere on the world to look around
     let down: { x: number; y: number; id: number } | null = null;
@@ -135,7 +137,7 @@ function Player({ world, still }: { world: World; still: boolean }) {
         vy.current = 0;
         angle.current = Math.PI;
         cam.yaw = 0;
-        cam.pitch = 0.32;
+        cam.pitch = 0.28;
       }
       live.travelTo = null;
       live.walkTo = null;
@@ -173,7 +175,7 @@ function Player({ world, still }: { world: World; still: boolean }) {
     }
 
     const sprint = k.has("ShiftLeft") || k.has("ShiftRight");
-    const speed = sprint ? 14 : 8.5;
+    const speed = sprint ? 17 : 10.5;
     const mag = Math.hypot(mx, mz);
     if (mag > 0.01) {
       moving = true;
@@ -184,7 +186,7 @@ function Player({ world, still }: { world: World; still: boolean }) {
       const progressed = Math.hypot(p.x - bx, p.z - bz);
       stuck.current = live.walkTo && progressed < speed * dt * 0.2 ? stuck.current + dt : 0;
       angle.current = dampAngle(angle.current, Math.atan2(mx, mz), 14, dt);
-      walk.current += dt * (sprint ? 13 : 9) * Math.min(1, mag);
+      walk.current += dt * (sprint ? 12 : 8.5) * Math.min(1, mag);
       if (!s.moved) game.set({ moved: true });
     } else {
       resolve(p, world.colliders);
@@ -193,7 +195,7 @@ function Player({ world, still }: { world: World; still: boolean }) {
     // jump and gravity
     const grounded = p.y <= GROUND + 0.001;
     if (canMove && grounded && (k.has("Space") || live.input.jump)) {
-      vy.current = 12;
+      vy.current = 13.5;
       sfx.jump();
     }
     live.input.jump = false;
@@ -207,10 +209,10 @@ function Player({ world, still }: { world: World; still: boolean }) {
     // proximity to zone pads and shards
     if (s.phase === "play") {
       let near: Placed["id"] | null = null;
-      for (const z of world.zones) if (Math.hypot(p.x - z.pad.x, p.z - z.pad.z) < 3.1) near = z.id;
+      for (const z of world.zones) if (Math.hypot(p.x - z.pad.x, p.z - z.pad.z) < 3.8) near = z.id;
       if (near !== s.near) game.set({ near });
       world.gems.forEach((g, i) => {
-        if (!s.gems.includes(i) && Math.hypot(p.x - g[0], p.z - g[2]) < 1.6 && p.y < 4) collectGem(i);
+        if (!s.gems.includes(i) && Math.hypot(p.x - g[0], p.z - g[2]) < 2.2 && p.y < 5) collectGem(i);
       });
     }
 
@@ -235,6 +237,14 @@ function Player({ world, still }: { world: World; still: boolean }) {
       const h = p.y - GROUND;
       shadow.current.scale.setScalar(SCALE * Math.max(0.4, 1 - h * 0.12));
     }
+    if (halo.current) {
+      halo.current.position.set(p.x, GROUND + 0.04, p.z);
+      halo.current.rotation.z = t * 1.5;
+      const k = SCALE * (1 + (still ? 0 : Math.sin(t * 4) * 0.06));
+      halo.current.scale.set(k, k, 1);
+      halo.current.visible = s.phase === "play";
+    }
+    if (tag.current) tag.current.position.set(p.x, p.y + 2.25 * SCALE + 0.6, p.z);
     if (marker.current) {
       const w = live.walkTo;
       marker.current.visible = !!w;
@@ -247,12 +257,12 @@ function Player({ world, still }: { world: World; still: boolean }) {
     // camera
     if (s.phase === "title") {
       const a = t * (still ? 0 : 0.05) + 0.6;
-      want.set(Math.sin(a) * 72, 46, Math.cos(a) * 72);
+      want.set(Math.sin(a) * 105, 64, Math.cos(a) * 105);
       camera.position.lerp(want, 1 - Math.exp(-2 * dt));
       look.lerp(new THREE.Vector3(0, 0, 0), 1 - Math.exp(-3 * dt));
     } else {
       const cp = Math.cos(cam.pitch);
-      const ty = p.y + 2.6;
+      const ty = p.y + 3.4;
       want.set(p.x + Math.sin(cam.yaw) * cp * cam.dist, ty + Math.sin(cam.pitch) * cam.dist, p.z + Math.cos(cam.yaw) * cp * cam.dist);
       want.y = Math.max(want.y, GROUND + 1.2);
       camera.position.lerp(want, 1 - Math.exp(-8 * dt));
@@ -262,32 +272,33 @@ function Player({ world, still }: { world: World; still: boolean }) {
   });
 
   const skin = "#E0AC7E";
+  const hoodie = "#FF7A2F";
   return (
     <>
       <group ref={root}>
         <group position={[0, 0, 0]} scale={SCALE}>
           {/* legs pivot at the hip */}
           <group ref={legL} position={[-0.16, 0.72, 0]}>
-            <mesh position={[0, -0.33, 0]} castShadow><boxGeometry args={[0.26, 0.66, 0.3]} /><meshStandardMaterial color="#2B3A55" /></mesh>
+            <mesh position={[0, -0.33, 0]} castShadow><boxGeometry args={[0.26, 0.66, 0.3]} /><meshStandardMaterial color="#24324F" /></mesh>
             <mesh position={[0, -0.66, 0.04]} castShadow><boxGeometry args={[0.28, 0.12, 0.38]} /><meshStandardMaterial color="#F4EFE6" /></mesh>
           </group>
           <group ref={legR} position={[0.16, 0.72, 0]}>
-            <mesh position={[0, -0.33, 0]} castShadow><boxGeometry args={[0.26, 0.66, 0.3]} /><meshStandardMaterial color="#2B3A55" /></mesh>
+            <mesh position={[0, -0.33, 0]} castShadow><boxGeometry args={[0.26, 0.66, 0.3]} /><meshStandardMaterial color="#24324F" /></mesh>
             <mesh position={[0, -0.66, 0.04]} castShadow><boxGeometry args={[0.28, 0.12, 0.38]} /><meshStandardMaterial color="#F4EFE6" /></mesh>
           </group>
           {/* hoodie */}
-          <mesh position={[0, 1.08, 0]} castShadow><boxGeometry args={[0.66, 0.74, 0.38]} /><meshStandardMaterial color="#2F8F83" roughness={0.8} /></mesh>
-          <mesh position={[0, 0.96, 0.2]}><boxGeometry args={[0.34, 0.18, 0.02]} /><meshStandardMaterial color="#246F66" /></mesh>
+          <mesh position={[0, 1.08, 0]} castShadow><boxGeometry args={[0.66, 0.74, 0.38]} /><meshStandardMaterial color={hoodie} roughness={0.7} /></mesh>
+          <mesh position={[0, 0.96, 0.2]}><boxGeometry args={[0.34, 0.18, 0.02]} /><meshStandardMaterial color="#D95A17" /></mesh>
           <mesh position={[0, 1.2, 0.195]}><boxGeometry args={[0.16, 0.16, 0.02]} /><meshStandardMaterial color="#F2C94C" emissive="#F2C94C" emissiveIntensity={0.6} /></mesh>
           {/* backpack */}
-          <mesh position={[0, 1.1, -0.27]} castShadow><boxGeometry args={[0.46, 0.52, 0.18]} /><meshStandardMaterial color="#C2553F" /></mesh>
+          <mesh position={[0, 1.1, -0.27]} castShadow><boxGeometry args={[0.46, 0.52, 0.18]} /><meshStandardMaterial color="#1F7A70" /></mesh>
           {/* arms pivot at the shoulder */}
           <group ref={armL} position={[-0.44, 1.4, 0]}>
-            <mesh position={[0, -0.3, 0]} castShadow><boxGeometry args={[0.2, 0.56, 0.24]} /><meshStandardMaterial color="#2F8F83" /></mesh>
+            <mesh position={[0, -0.3, 0]} castShadow><boxGeometry args={[0.2, 0.56, 0.24]} /><meshStandardMaterial color={hoodie} /></mesh>
             <mesh position={[0, -0.64, 0]} castShadow><boxGeometry args={[0.18, 0.14, 0.2]} /><meshStandardMaterial color={skin} /></mesh>
           </group>
           <group ref={armR} position={[0.44, 1.4, 0]}>
-            <mesh position={[0, -0.3, 0]} castShadow><boxGeometry args={[0.2, 0.56, 0.24]} /><meshStandardMaterial color="#2F8F83" /></mesh>
+            <mesh position={[0, -0.3, 0]} castShadow><boxGeometry args={[0.2, 0.56, 0.24]} /><meshStandardMaterial color={hoodie} /></mesh>
             <mesh position={[0, -0.64, 0]} castShadow><boxGeometry args={[0.18, 0.14, 0.2]} /><meshStandardMaterial color={skin} /></mesh>
           </group>
           {/* head */}
@@ -305,11 +316,32 @@ function Player({ world, still }: { world: World; still: boolean }) {
         <circleGeometry args={[0.5, 20]} />
         <meshBasicMaterial color="#000000" transparent opacity={0.28} depthWrite={false} />
       </mesh>
+      <mesh ref={halo} rotation-x={-Math.PI / 2}>
+        <ringGeometry args={[0.62, 0.78, 24]} />
+        <meshBasicMaterial color="#F2C94C" transparent opacity={0.95} depthWrite={false} />
+      </mesh>
+      <group ref={tag}>
+        <PlayerTag />
+      </group>
       <mesh ref={marker} rotation-x={-Math.PI / 2} visible={false}>
-        <ringGeometry args={[0.35, 0.5, 4]} />
+        <ringGeometry args={[0.7, 1, 4]} />
         <meshBasicMaterial color="#F2C94C" transparent opacity={0.9} depthWrite={false} />
       </mesh>
     </>
+  );
+}
+
+function PlayerTag() {
+  const phase = useGame((s) => s.phase);
+  const open = useGame((s) => s.open);
+  if (phase !== "play" || open) return null;
+  return (
+    <Html center zIndexRange={[25, 0]} style={{ pointerEvents: "none" }}>
+      <div className="flex select-none flex-col items-center">
+        <span className="whitespace-nowrap border-[3px] border-[#0d0e10] bg-gold px-2 py-0.5 font-pixel text-sm font-bold text-[#0d0e10] shadow-[0_3px_0_#0d0e10]">YOU</span>
+        <span className="h-0 w-0 border-x-[6px] border-t-[7px] border-x-transparent border-t-[#0d0e10]" />
+      </div>
+    </Html>
   );
 }
 
@@ -481,11 +513,11 @@ function Pads({ world, still }: { world: World; still: boolean }) {
         return (
           <group key={z.id} position={[z.pad.x, GROUND + 0.04, z.pad.z]}>
             <mesh ref={(m) => { rings.current[i] = m; }} rotation-x={-Math.PI / 2}>
-              <ringGeometry args={[1.9, 2.3, 6]} />
+              <ringGeometry args={[2.4, 2.9, 6]} />
               <meshBasicMaterial color={z.color} transparent opacity={on ? 1 : 0.75} depthWrite={false} />
             </mesh>
-            <mesh position={[0, 1.7, 0]}>
-              <cylinderGeometry args={[2.1, 2.1, 3.4, 6, 1, true]} />
+            <mesh position={[0, 2.2, 0]}>
+              <cylinderGeometry args={[2.6, 2.6, 4.4, 6, 1, true]} />
               <meshBasicMaterial color={z.color} transparent opacity={on ? 0.22 : 0.1} blending={THREE.AdditiveBlending} depthWrite={false} side={THREE.DoubleSide} />
             </mesh>
             {!still && <Sparkles count={on ? 26 : 12} scale={[3.2, 2.6, 3.2]} position={[0, 1.3, 0]} size={on ? 5 : 3} speed={0.5} color={seen ? "#FFFFFF" : z.color} />}
@@ -584,7 +616,7 @@ function Gems({ world, still }: { world: World; still: boolean }) {
           <group key={i} position={p}>
             <group ref={(g) => { refs.current[i] = g; }}>
               <mesh castShadow>
-                <octahedronGeometry args={[0.42, 0]} />
+                <octahedronGeometry args={[0.6, 0]} />
                 <meshStandardMaterial color="#6FE0D6" emissive="#4FD1C5" emissiveIntensity={0.9} roughness={0.2} metalness={0.3} flatShading />
               </mesh>
             </group>
@@ -661,12 +693,12 @@ export default function GameScene({ still, shadows, onReady }: { still: boolean;
     <Canvas
       dpr={[1, shadows ? 2 : 1.5]}
       shadows={shadows}
-      camera={{ position: [60, 46, 60], fov: 55, near: 0.3, far: 500 }}
+      camera={{ position: [90, 64, 90], fov: 55, near: 0.3, far: 700 }}
       gl={{ antialias: true, alpha: true }}
       onCreated={() => onReady?.()}
       style={{ touchAction: "none" }}
     >
-      <fog attach="fog" args={["#CDEEFF", 55, 190]} />
+      <fog attach="fog" args={["#CDEEFF", 70, 260]} />
       <Scene still={still} shadows={shadows} />
     </Canvas>
   );
