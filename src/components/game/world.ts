@@ -272,11 +272,11 @@ export function buildWorld(): World {
 
   // --- trees: sparse, well back from paths, the plaza and buildings
   const free = (x: number, z: number, pad: number) =>
-    Math.hypot(x, z) < R - 4 && Math.hypot(x, z) > 15 && pathDist(x, z) > 4 && !nearPad(x, z, 7) && !inBox(x, z, pad);
+    Math.hypot(x, z) < R - 4 && Math.hypot(x, z) > 18 && pathDist(x, z) > 6 && !nearPad(x, z, 9) && !inBox(x, z, pad);
   const trees: [number, number][] = [];
   for (let i = 0; i < 30000 && trees.length < 85; i++) {
     const x = Math.round((r() * 2 - 1) * R), z = Math.round((r() * 2 - 1) * R);
-    if (!free(x, z, 4) || trees.some(([a, b]) => Math.hypot(a - x, b - z) < 8.5)) continue;
+    if (!free(x, z, 4) || trees.some(([a, b]) => Math.hypot(a - x, b - z) < 14)) continue;
     trees.push([x, z]);
   }
   trees.forEach(([x, z], i) => {
@@ -305,17 +305,17 @@ export function buildWorld(): World {
   const props: [number, number][] = [];
   const clear = (x: number, z: number, gap: number) =>
     free(x, z, 3) && !trees.some(([a, b]) => Math.hypot(a - x, b - z) < gap) && !props.some(([a, b]) => Math.hypot(a - x, b - z) < gap);
-  for (let i = 0; i < 20000 && props.length < 34; i++) {
+  for (let i = 0; i < 20000 && props.length < 26; i++) {
     const x = Math.round((r() * 2 - 1) * R), z = Math.round((r() * 2 - 1) * R);
-    if (!clear(x, z, 6)) continue;
+    if (!clear(x, z, 9)) continue;
     props.push([x, z]);
     w.box("stone", x, x + 1, 1, 1, z, z + 1);
     if (r() > 0.4) w.set(r() > 0.5 ? "moss" : "stone", x, 2, z);
     colliders.push({ minX: x - 0.5, maxX: x + 1.5, minZ: z - 0.5, maxZ: z + 1.5 });
   }
-  for (let i = 0; i < 20000 && props.length < 34 + 70; i++) {
+  for (let i = 0; i < 20000 && props.length < 26 + 45; i++) {
     const x = Math.round((r() * 2 - 1) * R), z = Math.round((r() * 2 - 1) * R);
-    if (!clear(x, z, 4.5)) continue;
+    if (!clear(x, z, 7)) continue;
     props.push([x, z]);
     w.set(r() > 0.75 ? "blossom" : "leaf", x, 1, z);
   }
