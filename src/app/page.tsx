@@ -1,20 +1,14 @@
-import { Hero } from "@/components/Hero";
-import { About } from "@/components/About";
-import { Flagships } from "@/components/Flagships";
-import { Matrix } from "@/components/Matrix";
-import { ExperienceEducation } from "@/components/ExperienceEducation";
-import { Contact } from "@/components/Contact";
+import { textureCss } from "@/content/pixels";
+import { Game } from "@/components/game/Game";
 
 export default function Home() {
   return (
-    <div className="w-full overflow-hidden">
-      <Hero />
-      <About />
-      <Flagships />
-      <Matrix />
-      <ExperienceEducation />
-      <Contact />
-    </div>
+    <>
+      {/* every block texture, defined once as .tex-<name> */}
+      <style dangerouslySetInnerHTML={{ __html: textureCss() }} />
+      <main id="main">
+        <Game />
+      </main>
+    </>
   );
 }
-

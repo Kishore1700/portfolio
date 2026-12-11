@@ -1,32 +1,31 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
+import { Inter, Pixelify_Sans, Silkscreen } from "next/font/google";
 import "./globals.css";
-import { SwarmBuilderProvider } from "@/context/SwarmBuilderContext";
-import { SwarmOverlay } from "@/components/SwarmOverlay";
-import { FloatingHud } from "@/components/FloatingHud";
-import { Navbar } from "@/components/Navbar";
+
+const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "swap" });
+const pixel = Pixelify_Sans({ subsets: ["latin"], weight: ["400", "500", "600", "700"], variable: "--font-pixel", display: "swap" });
+const label = Silkscreen({ subsets: ["latin"], weight: ["400", "700"], variable: "--font-label", display: "swap" });
 
 export const metadata: Metadata = {
-  title: "KISHORE. // Autonomous Systems & Multi-Agent Canvas",
+  title: "Kishore P M — Full-stack developer",
   description:
-    "Kishore P M — Principal Creative Technologist & Full-Stack Architect. Dark brutalist multi-agent autonomous swarm portfolio.",
-  keywords: ["Kishore", "Kishore P M", "Software Architect", "Full-Stack", "Multi-Agent Swarm", "Autonomous Systems"],
+    "Portfolio of Kishore P M, a full-stack developer and MCA candidate at Sona College of Technology, building backend systems, AI tools and interactive 3D interfaces.",
+  keywords: ["Kishore P M", "Full-stack developer", "Next.js", "Three.js", "PostgreSQL", "Portfolio"],
 };
 
-export default function RootLayout({
-  children,
-}: Readonly<{
-  children: React.ReactNode;
-}>) {
+export const viewport: Viewport = {
+  themeColor: "#5FB7F2",
+  width: "device-width",
+  initialScale: 1,
+};
+
+export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en" className="dark">
-      <body className="bg-[#050505] text-[#FAFAFA] font-sans antialiased selection:bg-[#DC2626] selection:text-white relative min-h-screen bg-atmospheric bg-micro-grid">
-        <SwarmBuilderProvider>
-          <Navbar />
-          <SwarmOverlay />
-          <main className="relative z-10">{children}</main>
-          <FloatingHud />
-        </SwarmBuilderProvider>
-      </body>
+    <html lang="en" suppressHydrationWarning className={`no-js ${inter.variable} ${pixel.variable} ${label.variable}`}>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: "document.documentElement.classList.remove('no-js')" }} />
+      </head>
+      <body>{children}</body>
     </html>
   );
 }
